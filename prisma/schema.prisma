@@ -1,0 +1,72 @@
+// Hagglr — car selling agent. SQLite + Prisma.
+// All LLM inference is local via Ollama; no external AI APIs.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Car {
+  id             String    @id @default(cuid())
+  vin            String?
+  year           Int?
+  make           String?
+  model          String?
+  trim           String?
+  mileage        Int?
+  color          String?
+  conditionNotes String?
+  askingPrice    Int?
+  // Internal-only floor used by the agent for negotiation reasoning.
+  // NEVER include this in any prompt or response shown to buyers.
+  priceFloor     Int?
+  // JSON array of URLs. MVP has no upload UI — paste URLs in a textarea.
+  photos         String?
+  status         String    @default("active") // active | sold | paused
+  createdAt      DateTime  @default(now())
+  messages       Message[]
+}
+
+model Contact {
+  id             String    @id @default(cuid())
+  name           String?
+  phone          String?
+  email          String?
+  notes          String?
+  firstContactAt DateTime  @default(now())
+  messages       Message[]
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  carId          String
+  contactId      String?
+  car            Car      @relation(fields: [carId], references: [id])
+  contact        Contact? @relation(fields: [contactId], references: [id])
+  direction      String   // "in" | "out"
+  channel        String   // "email" | "sms" | "marketplace" | "other"
+  rawText        String
+  classification String?  // serious_buyer | lowballer | dealer | tire_kicker | scam | unclear
+  confidence     Float?
+  scamFlags      String?  // JSON array
+  reasoning      String?
+  draftReply     String?
+  finalReply     String?
+  status         String   @default("pending") // pending | approved | sent | rejected
+  createdAt      DateTime @default(now())
+}
+
+model LlmCall {
+  id         String   @id @default(cuid())
+  endpoint   String
+  model      String
+  durationMs Int
+  request    String   // JSON
+  response   String   // JSON
+  error      String?
+  createdAt  DateTime @default(now())
+}
